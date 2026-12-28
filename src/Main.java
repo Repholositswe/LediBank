@@ -1,106 +1,450 @@
+import model.BankAccount;
+import model.Customer;
+
+import repository.AccountRepository;
+import repository.CustomerRepository;
+import repository.TransactionRepository;
+import service.NotificationService;
+
+import service.AccountService;
+import service.CustomerService;
+
 import java.util.Scanner;
+import java.math.BigDecimal;
+import java.util.InputMismatchException;
 
 public class Main {
+
     public static void main(String[] args) {
 
         Scanner scanner = new Scanner(System.in);
 
-        BankAccount account1 = new BankAccount("Boledi", 98664633, 1000.80);
-        BankAccount account2 = new BankAccount("Thabo", 12345678, 500.00);
+        // =====================================
+        // CREATE REPOSITORIES
+        // =====================================
 
-        System.out.println("Welcome, " + account1.getAccountHolder() + "!");
-        System.out.println("Account Number: " + account1.getAccountNumber());
-        System.out.println("Current Balance: R" + account1.getBalance());
+        CustomerRepository customerRepository =
+                new CustomerRepository();
 
+        AccountRepository accountRepository =
+                new AccountRepository();
+
+        TransactionRepository transactionRepository =
+                new TransactionRepository();
+
+        // =====================================
+        // CREATE SERVICES
+        // =====================================
+
+        CustomerService customerService =
+                new CustomerService(
+                        customerRepository,
+                        accountRepository
+                );
+
+        NotificationService notificationService =
+                new NotificationService();
+
+        AccountService accountService = new AccountService(
+                accountRepository,
+                transactionRepository,
+                notificationService
+        );
+
+        // =====================================
+        // MAIN MENU
+        // =====================================
 
         while (true) {
 
-            System.out.println("===== LEDI BANK =====");
-            System.out.println("1. Deposit money");
-            System.out.println("2. Withdraw money");
-            System.out.println("3. Check balance");
-            System.out.println("4. View transaction history");
-            System.out.println("5. Transfer money");
-            System.out.println("6. Logout");
+            System.out.println("\n===== LEDI BANK =====");
+            System.out.println("1. Login");
+            System.out.println("2. Register");
+            System.out.println("3. Exit");
 
-            System.out.println("Select an option:");
+            System.out.print("Select an option: ");
 
             int choice;
 
             try {
-                choice = scanner.nextInt();
 
-            } catch (java.util.InputMismatchException e) {
-                System.out.println("Invalid input! Please enter a number.");
+                choice = scanner.nextInt();
+                scanner.nextLine();
+
+            } catch (InputMismatchException e) {
+
+                System.out.println("Invalid input! Enter a number.");
                 scanner.nextLine();
                 continue;
             }
 
-            System.out.println("You selected: " + choice);
-
             switch (choice) {
 
+                // =====================================
+                // LOGIN
+                // =====================================
+
                 case 1:
-                    System.out.println("Enter amount to deposit:");
+
+                    System.out.println("\n===== CUSTOMER LOGIN =====");
+
+                    System.out.print("Enter cellphone number: ");
+                    String phoneNumber = scanner.nextLine();
+
+                    System.out.print("Enter password: ");
+                    String password = scanner.nextLine();
+
+                    Customer customer = null;
+
                     try {
-                        System.out.println("Enter amount to deposit:");
 
-                        double depositAmount = scanner.nextDouble();
+                        customer =
+                                customerRepository.findByPhoneNumber(
+                                        phoneNumber
+                                );
 
-                        account1.deposit(depositAmount);
+                    } catch (Exception e) {
 
-                    } catch (java.util.InputMismatchException e) {
-                        System.out.println("Please enter a valid number.");
-                        scanner.nextLine();
-                    }
-                    break;
+                        System.out.println(
+                                "Could not retrieve customer."
+                        );
 
-                case 2:
-                    try {
-                        System.out.println("Enter amount to withdraw:");
-
-                        double withdrawAmount = scanner.nextDouble();
-
-                        account1.withdraw(withdrawAmount);
-
-                    } catch (java.util.InputMismatchException e) {
-                        System.out.println("Invalid input! Please enter a number.");
-                        scanner.nextLine();
+                        e.printStackTrace();
                     }
 
-                    break;
+                    if (customer != null &&
+                            customer.login(phoneNumber, password)) {
 
-                case 3:
-                    account1.checkBalance();
-                    break;
+                        System.out.println("\nWelcome, "
+                                + customer.getFullName() + "!");
 
-                case 4:
-                    account1.showTransactions();
-                    break;
+                        BankAccount activeAccount =
+                                customer.getAccount();
 
-                case 5:
+                        System.out.println("Account Number: "
+                                + activeAccount.getAccountNumber());
 
-                    System.out.println("Enter recipient account number:");
-                    int recipientNumber = scanner.nextInt();
+                        try {
 
-                    if (recipientNumber == account2.getAccountNumber()) {
+                            BigDecimal balance =
+                                    accountRepository.findBalanceByAccountNumber(
+                                            activeAccount.getAccountNumber()
+                                    );
 
-                        System.out.println("Enter amount to transfer:");
-                        double amount = scanner.nextDouble();
+                            System.out.printf(
+                                    "Current Balance: R%,.2f%n",
+                                    balance
+                            );
 
-                        account1.transfer(account2, amount);
+                        } catch (Exception e) {
+
+                            System.out.println(
+                                    "Could not retrieve account balance."
+                            );
+                        }
+
+                        // =====================================
+                        // CUSTOMER MENU
+                        // =====================================
+
+                        boolean loggedIn = true;
+
+                        while (loggedIn) {
+
+                            System.out.println("\n===== LEDI BANK =====");
+                            System.out.println("1. Deposit money");
+                            System.out.println("2. Withdraw money");
+                            System.out.println("3. Check balance");
+                            System.out.println("4. View transaction history");
+                            System.out.println("5. Transfer money");
+                            System.out.println("6. Logout");
+
+                            System.out.print("Select an option: ");
+
+                            int menuChoice;
+
+                            try {
+
+                                menuChoice = scanner.nextInt();
+                                scanner.nextLine();
+
+                            } catch (InputMismatchException e) {
+
+                                System.out.println("Invalid input!");
+                                scanner.nextLine();
+                                continue;
+                            }
+
+                            switch (menuChoice) {
+
+                                // =====================================
+                                // DEPOSIT
+                                // =====================================
+
+                                case 1:
+
+                                    System.out.print(
+                                            "Enter deposit amount: R"
+                                    );
+
+                                    try {
+
+                                        BigDecimal amount =
+                                                new BigDecimal(
+                                                        scanner.nextLine().trim()
+                                                );
+
+                                        accountService.deposit(
+                                                activeAccount.getAccountNumber(),
+                                                amount
+                                        );
+
+                                        System.out.println(
+                                                "Deposit successful!"
+                                        );
+
+                                    } catch (NumberFormatException e) {
+
+                                        System.out.println(
+                                                "Invalid deposit amount!"
+                                        );
+
+                                    } catch (Exception e) {
+
+                                        System.out.println(
+                                                "Deposit failed: "
+                                                        + e.getMessage()
+                                        );
+                                    }
+
+                                    break;
+
+                                // =====================================
+                                // WITHDRAW
+                                // =====================================
+
+                                case 2:
+
+                                    System.out.print(
+                                            "Enter withdrawal amount: R"
+                                    );
+
+                                    try {
+
+                                        BigDecimal amount =
+                                                new BigDecimal(
+                                                        scanner.nextLine().trim()
+                                                );
+
+                                        accountService.withdraw(
+                                                activeAccount.getAccountNumber(),
+                                                amount
+                                        );
+
+                                        System.out.println(
+                                                "Withdrawal successful!"
+                                        );
+
+                                    } catch (NumberFormatException e) {
+
+                                        System.out.println(
+                                                "Invalid withdrawal amount!"
+                                        );
+
+                                    } catch (Exception e) {
+
+                                        System.out.println(
+                                                "Withdrawal failed: "
+                                                        + e.getMessage()
+                                        );
+                                    }
+
+                                    break;
+
+                                // =====================================
+                                // CHECK BALANCE
+                                // =====================================
+
+                                case 3:
+
+                                    try {
+
+                                        BigDecimal balance =
+                                                accountRepository.findBalanceByAccountNumber(
+                                                        activeAccount.getAccountNumber()
+                                                );
+
+                                        System.out.printf(
+                                                "Your current balance is: R%,.2f%n",
+                                                balance
+                                        );
+
+                                    } catch (Exception e) {
+
+                                        System.out.println(
+                                                "Could not retrieve balance."
+                                        );
+                                    }
+
+                                    break;
+
+                                // =====================================
+                                // TRANSACTION HISTORY
+                                // =====================================
+
+                                case 4:
+
+                                    try {
+
+                                        transactionRepository.showTransactions(
+                                                activeAccount.getAccountNumber()
+                                        );
+
+                                    } catch (Exception e) {
+
+                                        System.out.println(
+                                                "Could not retrieve transaction history."
+                                        );
+                                    }
+
+                                    break;
+
+                                // =====================================
+                                // TRANSFER
+                                // =====================================
+
+                                case 5:
+
+                                    System.out.println(
+                                            "Transfer functionality is not yet connected."
+                                    );
+
+                                    break;
+
+                                // =====================================
+                                // LOGOUT
+                                // =====================================
+
+                                case 6:
+
+                                    System.out.println(
+                                            "Goodbye, "
+                                                    + customer.getFullName() + "!"
+                                    );
+
+                                    loggedIn = false;
+
+                                    break;
+
+                                default:
+
+                                    System.out.println("Invalid option!");
+                            }
+                        }
 
                     } else {
-                        System.out.println("Account not found!");
+
+                        System.out.println(
+                                "Invalid cellphone number or password!"
+                        );
                     }
 
                     break;
 
-                case 6:
-                    System.out.println("Thank you for banking with us!");
+                // =====================================
+                // REGISTER
+                // =====================================
+
+                case 2:
+
+                    System.out.println(
+                            "\n===== CUSTOMER REGISTRATION ====="
+                    );
+
+                    System.out.print("Enter your full name: ");
+                    String fullName = scanner.nextLine();
+
+                    System.out.print("Enter your South African ID number: ");
+                    String idNumber = scanner.nextLine();
+
+                    System.out.print("Enter your cellphone number: ");
+                    String newPhoneNumber = scanner.nextLine();
+
+                    System.out.print("Enter your email address: ");
+                    String email = scanner.nextLine();
+
+                    System.out.print("Create a password: ");
+                    String newPassword = scanner.nextLine();
+
+                    if (fullName.isBlank() ||
+                            idNumber.isBlank() ||
+                            newPhoneNumber.isBlank() ||
+                            email.isBlank() ||
+                            newPassword.isBlank()) {
+
+                        System.out.println(
+                                "All fields are required!"
+                        );
+
+                    } else {
+
+                        try {
+
+                            Customer newCustomer =
+                                    customerService.registerCustomer(
+                                            fullName,
+                                            idNumber,
+                                            newPhoneNumber,
+                                            email,
+                                            newPassword
+                                    );
+
+                            if (newCustomer != null) {
+
+                                System.out.println(
+                                        "\nWelcome to LEDI BANK, "
+                                                + newCustomer.getFullName() + "!"
+                                );
+
+                                System.out.println(
+                                        "Your account number is: "
+                                                + newCustomer.getAccount()
+                                                .getAccountNumber()
+                                );
+
+                            } else {
+
+                                System.out.println(
+                                        "Registration unsuccessful."
+                                );
+                            }
+
+                        } catch (Exception e) {
+
+                            System.out.println(
+                                    "Registration failed: "
+                                            + e.getMessage()
+                            );
+                        }
+                    }
+
+                    break;
+
+                // =====================================
+                // EXIT
+                // =====================================
+
+                case 3:
+
+                    System.out.println(
+                            "Thank you for banking with LEDI BANK!"
+                    );
+
+                    scanner.close();
                     return;
 
                 default:
+
                     System.out.println("Invalid option!");
             }
         }
